@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gmail → CSV Exporter — Akina Pharmacy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f5f0;
+    --surface: #ffffff;
+    --surface2: #f0ede6;
+    --border: #ddd9d0;
+    --border2: #c8c3b8;
+    --text: #1a1814;
+    --text2: #6b665d;
+    --text3: #9b9690;
+    --accent: #2d5a3d;
+    --accent-light: #e8f0eb;
+    --accent-text: #1e3d29;
+    --danger: #c0392b;
+    --danger-light: #fdf0ee;
+    --warn: #7a5c00;
+    --warn-light: #fdf8e8;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 12px rgba(0,0,0,0.05);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  /* ── Header ── */
+  .page-header {
+    width: 100%;
+    max-width: 760px;
+    margin-bottom: 2.5rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .page-header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 2rem;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .page-header h1 span {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .page-header .sub {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  /* ── Card ── */
+  .card {
+    width: 100%;
+    max-width: 760px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 1rem;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 1rem 1.25rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-header h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .card-body { padding: 1.25rem; }
+
+  /* ── Setup panel ── */
+  .setup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  @media (max-width: 580px) { .setup-grid { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--text3); }
+
+  .help-text {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 5px;
+    line-height: 1.5;
+  }
+
+  /* ── Auth section ── */
+  .auth-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .auth-status {
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+  }
+  .dot.green { background: #27ae60; }
+  .dot.gray { background: var(--border2); }
+  .dot.orange { background: #e67e22; }
+
+  /* ── Buttons ── */
+  button {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--surface2); border-color: var(--border2); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-text); border-color: var(--accent-text); }
+  button.danger-outline {
+    border-color: #e8c5c0;
+    color: var(--danger);
+  }
+  button.danger-outline:hover:not(:disabled) { background: var(--danger-light); }
+
+  /* ── Search bar ── */
+  .search-row {
+    display: flex;
+    gap: 8px;
+  }
+  .search-row input {
+    flex: 1;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-row input:focus { border-color: var(--accent); }
+  .search-row input::placeholder { color: var(--text3); }
+
+  /* ── Status bar ── */
+  .status-bar {
+    min-height: 22px;
+    font-size: 12px;
+    color: var(--text2);
+    padding: 4px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status-bar.error { color: var(--danger); }
+  .status-bar.success { color: var(--accent); }
+
+  /* ── Thread list ── */
+  .thread-list-wrap {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+  .thread-list-wrap::-webkit-scrollbar { width: 6px; }
+  .thread-list-wrap::-webkit-scrollbar-track { background: transparent; }
+  .thread-list-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  .empty-state {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--text3);
+    font-size: 13px;
+  }
+  .empty-state svg { display: block; margin: 0 auto 12px; opacity: 0.3; }
+
+  .thread-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .thread-item:last-child { border-bottom: none; }
+  .thread-item:hover { background: var(--surface2); }
+  .thread-item.selected { background: var(--accent-light); }
+  .thread-item.selected:hover { background: #ddeae1; }
+
+  .thread-item input[type="checkbox"] {
+    margin-top: 2px;
+    width: 15px; height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .thread-info { flex: 1; min-width: 0; }
+  .thread-subject {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 3px;
+  }
+  .thread-meta {
+    font-size: 11px;
+    color: var(--text3);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .thread-count {
+    font-size: 11px;
+    color: var(--text3);
+    flex-shrink: 0;
+    margin-top: 2px;
+    background: var(--surface2);
+    padding: 2px 7px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .thread-item.selected .thread-count {
+    background: #c6deca;
+    border-color: #9fc9a9;
+    color: var(--accent-text);
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .toolbar .spacer { flex: 1; }
+  .selected-count {
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── Progress log ── */
+  .progress-log {
+    background: #1a1814;
+    color: #b8d4be;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    max-height: 160px;
+    overflow-y: auto;
+    line-height: 1.8;
+    display: none;
+  }
+  .progress-log.visible { display: block; }
+  .progress-log .log-line { display: block; }
+  .progress-log .log-dim { color: #666; }
+  .progress-log .log-ok { color: #7ec89e; }
+  .progress-log .log-err { color: #e8877a; }
+
+  /* ── Spinner ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    flex-shrink: 0;
+  }
+
+  /* ── Notice box ── */
+  .notice {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    line-height: 1.6;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .notice.warn { background: var(--warn-light); border: 1px solid #e8d88a; color: var(--warn); }
+  .notice.info { background: var(--accent-light); border: 1px solid #b0cdb8; color: var(--accent-text); }
+  .notice strong { font-weight: 500; }
+
+  /* ── Column preview ── */
+  .col-preview {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 10px 0 4px;
+  }
+  .col-pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    letter-spacing: 0.02em;
+  }
+
+  /* ── Footer ── */
+  .page-footer {
+    margin-top: 2rem;
+    font-size: 11px;
+    color: var(--text3);
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Loading overlay ── */
+  #loading-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(247,245,240,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text2);
+  }
+  #loading-overlay.visible { display: flex; }
+  #loading-overlay .big-spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="big-spinner"></div>
+  <span id="overlay-msg">Loading...</span>
+</div>
+
+<header class="page-header">
+  <div>
+    <h1>Gmail <span>→ CSV</span> Exporter</h1>
+    <div class="sub">Akina Pharmacy · Thread Export Tool</div>
+  </div>
+</header>
+
+<!-- Step 1: Configuration -->
+<div class="card" id="card-config">
+  <div class="card-header">
+    <h2>1 · Configuration</h2>
+  </div>
+  <div class="card-body" style="display:flex;flex-direction:column;gap:1rem;">
+
+    <div class="notice warn">
+      <span style="font-size:16px;line-height:1;">⚠</span>
+      <div>
+        <strong>Google OAuth setup required.</strong> This tool uses the Gmail API. You need a free Google Cloud project with the Gmail API enabled and an OAuth 2.0 Client ID (type: Web application). Enter your credentials below.<br>
+        <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" style="color:var(--warn);text-underline-offset:2px;">Open Google Cloud Console ↗</a>
+      </div>
+    </div>
+
+    <div class="setup-grid">
+      <div class="field">
+        <label for="client-id">Google OAuth Client ID</label>
+        <input type="text" id="client-id" placeholder="xxxxxxxx.apps.googleusercontent.com" />
+        <div class="help-text">From your Google Cloud project → APIs & Services → Credentials</div>
+      </div>
+      <div class="field">
+        <label for="lifefile-input">LifeFile Ticket Number</label>
+        <input type="text" id="lifefile-input" placeholder="e.g. LF-1234" />
+        <div class="help-text">Stamped into every row of the exported CSV</div>
+      </div>
+    </div>
+
+    <div class="auth-row">
+      <button onclick="signIn()" id="signin-btn" class="primary">Sign in with Google</button>
+      <button onclick="signOut()" id="signout-btn" style="display:none;" class="danger-outline">Sign out</button>
+      <div class="auth-status" id="auth-status">
+        <span class="dot gray"></span>
+        <span>Not signed in</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Step 2: Search -->
+<div class="card" id="card-search">
+  <div class="card-header">
+    <h2>2 · Search threads</h2>
+  </div>
+  <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+
+    <div class="search-row">
+      <input type="text" id="query-input" placeholder="Gmail search — e.g. from:patient@email.com  or  subject:prescription  or  after:2024/01/01" />
+      <button onclick="runSearch()" id="search-btn">Search</button>
+    </div>
+
+    <div class="status-bar" id="status-bar">Enter a search query and click Search.</div>
+
+    <div class="thread-list-wrap" id="thread-list-wrap">
+      <div class="empty-state">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>
+        No threads loaded yet
+      </div>
+    </div>
+
+    <div class="toolbar" id="toolbar" style="display:none;">
+      <button id="select-all-btn" onclick="toggleSelectAll()">Select all</button>
+      <span class="selected-count" id="selected-count">0 selected</span>
+      <span class="spacer"></span>
+      <button onclick="runExport()" id="export-btn" class="primary" disabled>Export to CSV ↓</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Step 3: Export info -->
+<div class="card">
+  <div class="card-header">
+    <h2>3 · CSV format</h2>
+  </div>
+  <div class="card-body">
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px;">Columns exported in this exact order:</div>
+    <div class="col-preview">
+      <span class="col-pill">Email Date</span>
+      <span class="col-pill">Body Preview</span>
+      <span class="col-pill">LifeFile Ticket Number</span>
+      <span class="col-pill">Direction</span>
+      <span class="col-pill">Sender</span>
+      <span class="col-pill">Gmail Message ID</span>
+      <span class="col-pill">Gmail Thread ID</span>
+      <span class="col-pill">Sender Email</span>
+      <span class="col-pill">Subject</span>
+    </div>
+    <div class="progress-log" id="progress-log"></div>
+  </div>
+</div>
+
+<footer class="page-footer">Akina Pharmacy · Gmail CSV Exporter · Data stays in your browser</footer>
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<script>
+/* ──────────────────────────────────────────
+   STATE
+────────────────────────────────────────── */
+let accessToken = null;
+let threads = [];
+let selectedIds = new Set();
+const SCOPES = 'https://www.googleapis.com/auth/gmail.readonly';
+
+/* ──────────────────────────────────────────
+   AUTH
+────────────────────────────────────────── */
+function getClientId() {
+  return document.getElementById('client-id').value.trim();
+}
+
+function signIn() {
+  const clientId = getClientId();
+  if (!clientId) {
+    setStatus('Please enter your Google OAuth Client ID first.', 'error');
+    document.getElementById('client-id').focus();
+    return;
+  }
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) {
+        setAuthStatus(false);
+        setStatus('Sign-in failed: ' + resp.error, 'error');
+        return;
+      }
+      accessToken = resp.access_token;
+      setAuthStatus(true);
+      setStatus('Signed in. Enter a search query to find threads.');
+    }
+  });
+  client.requestAccessToken();
+}
+
+function signOut() {
+  if (accessToken) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+  accessToken = null;
+  threads = [];
+  selectedIds.clear();
+  setAuthStatus(false);
+  renderThreads();
+  setStatus('Signed out.');
+}
+
+function setAuthStatus(ok) {
+  const el = document.getElementById('auth-status');
+  const signInBtn = document.getElementById('signin-btn');
+  const signOutBtn = document.getElementById('signout-btn');
+  if (ok) {
+    el.innerHTML = '<span class="dot green"></span><span>Signed in</span>';
+    signInBtn.style.display = 'none';
+    signOutBtn.style.display = 'inline-flex';
+  } else {
+    el.innerHTML = '<span class="dot gray"></span><span>Not signed in</span>';
+    signInBtn.style.display = 'inline-flex';
+    signOutBtn.style.display = 'none';
+  }
+}
+
+/* ──────────────────────────────────────────
+   STATUS
+────────────────────────────────────────── */
+function setStatus(msg, type) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = 'status-bar' + (type ? ' ' + type : '');
+}
+
+/* ──────────────────────────────────────────
+   LOG (progress panel)
+────────────────────────────────────────── */
+function logLine(text, cls) {
+  const log = document.getElementById('progress-log');
+  log.classList.add('visible');
+  const line = document.createElement('span');
+  line.className = 'log-line' + (cls ? ' ' + cls : '');
+  line.textContent = text;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+function clearLog() {
+  const log = document.getElementById('progress-log');
+  log.innerHTML = '';
+  log.classList.remove('visible');
+}
+
+/* ──────────────────────────────────────────
+   GMAIL API HELPERS
+────────────────────────────────────────── */
+async function gmailGet(path) {
+  const resp = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path, {
+    headers: { Authorization: 'Bearer ' + accessToken }
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || resp.statusText);
+  }
+  return resp.json();
+}
+
+/* Decode base64url */
+function b64decode(str) {
+  try {
+    return decodeURIComponent(
+      escape(atob(str.replace(/-/g, '+').replace(/_/g, '/')))
+    );
+  } catch {
+    return atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+  }
+}
+
+/* Extract plain-text body from message payload */
+function extractBody(payload) {
+  if (!payload) return '';
+  const tryPart = (part) => {
+    if (!part) return '';
+    if (part.mimeType === 'text/plain' && part.body?.data) return b64decode(part.body.data);
+    if (part.parts) {
+      for (const sub of part.parts) {
+        const r = tryPart(sub);
+        if (r) return r;
+      }
+    }
+    return '';
+  };
+  let body = tryPart(payload);
+  if (!body && payload.body?.data) body = b64decode(payload.body.data);
+  return body;
+}
+
+/* Get header value */
+function hdr(headers, name) {
+  const h = headers?.find(h => h.name.toLowerCase() === name.toLowerCase());
+  return h?.value || '';
+}
+
+/* Parse sender name + email from "From" header */
+function parseSender(fromHeader) {
+  const m = fromHeader.match(/^(.*?)\s*<(.+?)>\s*$/) ;
+  if (m) return { name: m[1].replace(/^"|"$/g, '').trim(), email: m[2].trim() };
+  return { name: fromHeader.trim(), email: fromHeader.trim() };
+}
+
+/* Get authenticated user's email (to determine direction) */
+let myEmail = null;
+async function getMyEmail() {
+  if (myEmail) return myEmail;
+  const data = await gmailGet('profile');
+  myEmail = data.emailAddress;
+  return myEmail;
+}
+
+/* ──────────────────────────────────────────
+   SEARCH
+────────────────────────────────────────── */
+async function runSearch() {
+  if (!accessToken) { setStatus('Please sign in first.', 'error'); return; }
+  const q = document.getElementById('query-input').value.trim();
+  if (!q) { setStatus('Enter a search query.', 'error'); return; }
+
+  document.getElementById('search-btn').disabled = true;
+  setStatus('', '');
+  threads = [];
+  selectedIds.clear();
+  renderThreads();
+  clearLog();
+
+  const statusEl = document.getElementById('status-bar');
+  statusEl.innerHTML = '<span class="spinner"></span> Searching Gmail…';
+
+  try {
+    const data = await gmailGet('threads?q=' + encodeURIComponent(q) + '&maxResults=50');
+    const rawThreads = data.threads || [];
+
+    if (rawThreads.length === 0) {
+      setStatus('No threads found for that query.', '');
+      document.getElementById('toolbar').style.display = 'none';
+      document.getElementById('search-btn').disabled = false;
+      return;
+    }
+
+    statusEl.innerHTML = '<span class="spinner"></span> Loading thread details…';
+
+    // Fetch thread metadata (snippet + message count) — use format=metadata for speed
+    const loaded = [];
+    await Promise.all(rawThreads.map(async (t) => {
+      try {
+        const detail = await gmailGet('threads/' + t.id + '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date');
+        const msgs = detail.messages || [];
+        const last = msgs[msgs.length - 1];
+        const headers = last?.payload?.headers || [];
+        const fromHeader = hdr(headers, 'From');
+        const sender = parseSender(fromHeader);
+        const dateRaw = hdr(headers, 'Date');
+        const subjectHeader = hdr(headers, 'Subject');
+        loaded.push({
+          id: t.id,
+          subject: subjectHeader || '(no subject)',
+          snippet_sender: sender.name || sender.email,
+          snippet_date: dateRaw ? new Date(dateRaw).toLocaleDateString() : '',
+          messageCount: msgs.length
+        });
+      } catch { /* skip failed */ }
+    }));
+
+    // Sort by date desc (original order from API is chronological)
+    threads = loaded;
+    setStatus(`Found ${threads.length} thread${threads.length !== 1 ? 's' : ''}.`, 'success');
+    document.getElementById('toolbar').style.display = 'flex';
+  } catch(err) {
+    setStatus('Search failed: ' + err.message, 'error');
+  }
+
+  renderThreads();
+  document.getElementById('search-btn').disabled = false;
+}
+
+/* ──────────────────────────────────────────
+   THREAD LIST RENDER
+────────────────────────────────────────── */
+function renderThreads() {
+  const wrap = document.getElementById('thread-list-wrap');
+  const selectAllBtn = document.getElementById('select-all-btn');
+  const selectedCountEl = document.getElementById('selected-count');
+  const exportBtn = document.getElementById('export-btn');
+
+  selectedCountEl.textContent = selectedIds.size + ' selected';
+  exportBtn.disabled = selectedIds.size === 0;
+  selectAllBtn.textContent = (selectedIds.size === threads.length && threads.length > 0) ? 'Deselect all' : 'Select all';
+
+  if (threads.length === 0) {
+    wrap.innerHTML = '<div class="empty-state"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/></svg>No threads loaded yet</div>';
+    return;
+  }
+
+  wrap.innerHTML = threads.map(t => {
+    const checked = selectedIds.has(t.id);
+    const subj = esc(t.subject);
+    const sender = esc(t.snippet_sender || '');
+    const date = esc(t.snippet_date || '');
+    const cnt = t.messageCount || 1;
+    return `<div class="thread-item${checked ? ' selected' : ''}" onclick="toggleThread(event,'${t.id}')">
+      <input type="checkbox" ${checked ? 'checked' : ''} onclick="toggleThread(event,'${t.id}')" aria-label="${subj}" />
+      <div class="thread-info">
+        <div class="thread-subject">${subj}</div>
+        <div class="thread-meta"><span>${sender}</span>${date ? '<span>' + date + '</span>' : ''}</div>
+      </div>
+      <div class="thread-count">${cnt} msg${cnt !== 1 ? 's' : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleThread(e, id) {
+  e.stopPropagation();
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  renderThreads();
+}
+
+function toggleSelectAll() {
+  if (selectedIds.size === threads.length) {
+    selectedIds.clear();
+  } else {
+    threads.forEach(t => selectedIds.add(t.id));
+  }
+  renderThreads();
+}
+
+/* ──────────────────────────────────────────
+   EXPORT
+────────────────────────────────────────── */
+async function runExport() {
+  if (!accessToken || selectedIds.size === 0) return;
+
+  const overlay = document.getElementById('loading-overlay');
+  const overlayMsg = document.getElementById('overlay-msg');
+  overlay.classList.add('visible');
+  clearLog();
+
+  const lifefileTicket = document.getElementById('lifefile-input').value.trim();
+  const toExport = [...selectedIds];
+  let allRows = [];
+  let me;
+
+  try {
+    overlayMsg.textContent = 'Getting account info…';
+    me = await getMyEmail();
+    logLine('Authenticated as: ' + me, 'log-ok');
+  } catch(err) {
+    logLine('Failed to get account: ' + err.message, 'log-err');
+    overlay.classList.remove('visible');
+    setStatus('Export failed: ' + err.message, 'error');
+    return;
+  }
+
+  for (let i = 0; i < toExport.length; i++) {
+    const threadId = toExport[i];
+    const threadInfo = threads.find(t => t.id === threadId);
+    overlayMsg.textContent = `Fetching thread ${i + 1} of ${toExport.length}…`;
+    logLine(`Thread ${i+1}/${toExport.length}: ${threadInfo?.subject || threadId}`, '');
+
+    try {
+      const detail = await gmailGet('threads/' + threadId + '?format=full');
+      const msgs = detail.messages || [];
+      logLine(`  → ${msgs.length} message${msgs.length !== 1 ? 's' : ''}`, 'log-dim');
+
+      for (const msg of msgs) {
+        const hdrs = msg.payload?.headers || [];
+        const fromHeader = hdr(hdrs, 'From');
+        const sender = parseSender(fromHeader);
+        const dateRaw = hdr(hdrs, 'Date');
+        const subject = hdr(hdrs, 'Subject') || threadInfo?.subject || '';
+
+        let emailDate = '';
+        if (dateRaw) {
+          try { emailDate = new Date(dateRaw).toISOString(); } catch { emailDate = dateRaw; }
+        }
+
+        const body = extractBody(msg.payload);
+        const bodyPreview = body.replace(/\s+/g, ' ').trim().slice(0, 300);
+        const direction = sender.email.toLowerCase() === me.toLowerCase() ? 'outbound' : 'inbound';
+
+        allRows.push({
+          emailDate,
+          bodyPreview,
+          lifefileTicket,
+          direction,
+          sender: sender.name || sender.email,
+          gmailMessageId: msg.id,
+          gmailThreadId: threadId,
+          senderEmail: sender.email,
+          subject
+        });
+      }
+      logLine(`  ✓ done`, 'log-ok');
+    } catch(err) {
+      logLine(`  ✗ error: ${err.message}`, 'log-err');
+    }
+  }
+
+  overlay.classList.remove('visible');
+
+  if (allRows.length === 0) {
+    setStatus('No email data could be fetched.', 'error');
+    return;
+  }
+
+  logLine('', '');
+  logLine(`Building CSV — ${allRows.length} rows…`, '');
+
+  // Build CSV
+  const headers = [
+    'Email Date', 'Body Preview', 'LifeFile Ticket Number',
+    'Direction', 'Sender', 'Gmail Message ID',
+    'Gmail Thread ID', 'Sender Email', 'Subject'
+  ];
+
+  const csvRows = [headers.map(csvCell).join(',')];
+  for (const r of allRows) {
+    csvRows.push([
+      csvCell(r.emailDate),
+      csvCell(r.bodyPreview),
+      csvCell(r.lifefileTicket),
+      csvCell(r.direction),
+      csvCell(r.sender),
+      csvCell(r.gmailMessageId),
+      csvCell(r.gmailThreadId),
+      csvCell(r.senderEmail),
+      csvCell(r.subject)
+    ].join(','));
+  }
+
+  const csv = '\uFEFF' + csvRows.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.download = `gmail_export_${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  logLine(`✓ Exported ${allRows.length} emails from ${toExport.length} threads.`, 'log-ok');
+  setStatus(`Exported ${allRows.length} emails from ${toExport.length} thread${toExport.length !== 1 ? 's' : ''}.`, 'success');
+}
+
+function csvCell(val) {
+  const s = String(val ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+  if (/[,"\n]/.test(s)) return `"${s}"`;
+  return s;
+}
+
+/* ──────────────────────────────────────────
+   KEYBOARD SHORTCUTS
+────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'query-input' && e.key === 'Enter') runSearch();
+});
+
+/* ──────────────────────────────────────────
+   RESTORE saved client ID from localStorage
+────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('akina_gmail_client_id');
+  if (saved) document.getElementById('client-id').value = saved;
+  document.getElementById('client-id').addEventListener('change', () => {
+    localStorage.setItem('akina_gmail_client_id', document.getElementById('client-id').value.trim());
+  });
+});
+</script>
+</body>
+</html>
